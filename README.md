@@ -218,3 +218,4 @@ Steps:
 
 This project synthesizes concepts from Agent-Based Modelling, geospatial analysis, and generative AI. While leveraging open-source libraries, the specific architecture, phased simulation rules, AI logic (especially the intended survivor stack), performance optimizations (like LLM decoupling and pathfinding throttling), and the integration pipeline for generating both video and narrative outputs represent original design and implementation work.
 
+"# zombie-apocalypse-sim" 
