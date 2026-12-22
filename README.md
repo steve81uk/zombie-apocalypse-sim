@@ -98,77 +98,66 @@ Steps:
 
 
 
-3\.  Install Dependencies:
+3. Install dependencies:
 
-&nbsp;   ```bash
+    ```bash
+    conda install -c conda-forge geopandas osmnx matplotlib scipy networkx pandas -y
+    pip install contextily "imageio[pyav]"
+    ```
 
-&nbsp;   conda install -c conda-forge geopandas osmnx matplotlib scipy imageio networkx pandas -y
+    `imageio[pyav]` writes the MP4 (the video step needs PyAV).
 
-&nbsp;   pip install contextily
-
-&nbsp;   ```
-
-
-
-4\.  (Optional) Setup Local LLMs:
-
-&nbsp;    Create `models` directory: `mkdir models`
-
-&nbsp;    Download GGUF models (e.g., from Hugging Face) into `models/`. See `generate\_narrative.py` for example paths.
-
-&nbsp;    Clone and compile `llama.cpp`:
-
-&nbsp;       ```bash
-
-&nbsp;       git clone \[https://github.com/ggerganov/llama.cpp](https://github.com/ggerganov/llama.cpp)
-
-&nbsp;       cd llama.cpp
-
-&nbsp;       make 
-
-&nbsp;       cd .. 
-
-&nbsp;       ```
-
-&nbsp;    Ensure model paths and `llama.cpp` executable path in `generate\_narrative.py` are correct for your system.
-
-
+4. (Optional) Local LLMs for the narrative: build [llama.cpp](https://github.com/ggerganov/llama.cpp) and put some `.gguf` models in one folder. Without them the narrator falls back to a built-in template, so the pipeline still finishes.
 
 ---
 
+## ▶️ Running the Simulation
 
+Nothing machine-specific is hard-coded: every path is a flag or an environment variable, and outputs go to `./output` by default.
 
-\## ▶️ Running the Simulation
+```bash
+# a whole place (Overpass download; slow for a city)
+python apocalypse.py --place "Cambridge, UK"
 
+# a circle around a point: much faster
+python apocalypse.py --point 52.2053,0.1218 --dist 1200 --population 3000
 
+# fully offline, from a saved OpenStreetMap extract
+curl -o town.osm "https://api.openstreetmap.org/api/0.6/map?bbox=0.1100,52.1990,0.1336,52.2116"
+python apocalypse.py --osm-file town.osm --population 3000
+```
 
-1\.  Activate environment: `conda activate zombie\_sim`
+This writes frames, the stats log (`apocalypse_stats_log.csv`) and the video (`ULTIMATE_APOCALYPSE_FAST.mp4`) into `--out`.
 
-2\.  Run the main simulation engine:
+| Flag | Default | |
+|---|---|---|
+| `--out` | `output` (or `APOCALYPSE_OUT`) | output folder |
+| `--frame-every` | `10` | ticks between frames |
+| `--seed` | `42` | random seed (runs repeat exactly) |
+| `--max-ticks` | none | stop after N ticks, keeping the phase order (150 ticks with 1,200 people runs in about a minute) |
+| `--space` | none | Yggdrasil `space.json`, a path or URL (see below) |
+| `--basemap` | off | CartoDB tiles. CARTO now asks for an API key and watermarks unkeyed tiles, so the map is drawn from the OSM layers instead |
 
-&nbsp;   ```bash
+If `overpass-api.de` is busy or blocked, set `OVERPASS_URL` to another Overpass instance, or use `--osm-file`.
 
-&nbsp;   python Apocalypse.py 
+### Space weather (Yggdrasil)
 
-&nbsp;   ```
+`--space` reads the `yggdrasil.space/1` digest from [yggdrasil-observatory](https://github.com/steve81uk/yggdrasil-observatory), for example its published `data/space.json`. The mapping is fiction, stated plainly: a geomagnetic storm takes the phone network down, so survivors get less warning.
 
-&nbsp;    This generates frames, the stats log (`apocalypse\_stats\_log.csv`), and the video (`ULTIMATE\_APOCALYPSE\_FAST.mp4`).
+- From Kp 4 to Kp 9, the flee distance shrinks from 100 m to 40 m and stress builds up to three times faster.
+- An aurora over 10% tints the night map green.
+- The Kp and storm level appear in every frame title.
 
-3\.  Generate the narrative (Optional, Slow):
+### Narrative
 
-&nbsp;   ```bash
+```bash
+python generate_narrative.py --out output --llama /path/to/llama-cli --models /path/to/gguf-folder
+# or LLAMA_CPP / GGUF_DIR in the environment; with neither, the template narrator is used
+```
 
-&nbsp;   python generate\_narrative.py
-
-&nbsp;   ```
-
-&nbsp;    This reads the stats log and calls the LLM to create `APOCALYPSE\_NARRATIVE\_LOG.txt`.
-
-
+This reads the stats log and writes `APOCALYPSE_NARRATIVE_LOG.txt`.
 
 ---
-
-
 
 \## ⚡ Performance Notes \& Known Issues
 
