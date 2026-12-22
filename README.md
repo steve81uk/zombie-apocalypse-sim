@@ -134,6 +134,7 @@ This writes frames, the stats log (`apocalypse_stats_log.csv`) and the video (`U
 | `--out` | `output` (or `APOCALYPSE_OUT`) | output folder |
 | `--frame-every` | `10` | ticks between frames |
 | `--seed` | `42` | random seed (runs repeat exactly) |
+| `--max-ticks` | none | stop after N ticks, keeping the phase order (150 ticks with 1,200 people runs in about a minute) |
 | `--space` | none | Yggdrasil `space.json`, a path or URL (see below) |
 | `--basemap` | off | CartoDB tiles. CARTO now asks for an API key and watermarks unkeyed tiles, so the map is drawn from the OSM layers instead |
 

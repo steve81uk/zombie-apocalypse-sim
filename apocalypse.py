@@ -26,6 +26,7 @@ ap.add_argument("--population", type=int, default=15000)
 ap.add_argument("--out", default=os.environ.get("APOCALYPSE_OUT", "output"), help="output folder (or APOCALYPSE_OUT)")
 ap.add_argument("--frame-every", type=int, default=10, help="save a frame every N ticks")
 ap.add_argument("--seed", type=int, default=42)
+ap.add_argument("--max-ticks", type=int, help="stop after this many ticks (the phases are cut short, in order)")
 ap.add_argument("--space", help="Yggdrasil space.json (path or URL): real space weather shapes the outbreak")
 ap.add_argument("--basemap", action="store_true", help="add CartoDB DarkMatter tiles (CARTO now asks for an API "
                 "key, so unkeyed tiles come back watermarked; off by default, the OSM layers are drawn instead)")
@@ -74,6 +75,14 @@ phases = [
     {"name": "1wk", "ticks": 200, "z_speed": 30, "s_speed": 50, "bite": 10, "mut_rate": 0.07},
     {"name": "1mo", "ticks": 300, "z_speed": 20, "s_speed": 60, "bite": 15, "mut_rate": 0.10},
 ]
+if args.max_ticks:                       # keep the phase order, trim the tail: a short run is the outbreak's start
+    left, kept = args.max_ticks, []
+    for ph in phases:
+        if left <= 0:
+            break
+        kept.append({**ph, "ticks": min(ph["ticks"], left)})
+        left -= kept[-1]["ticks"]
+    phases = kept
 # --- PATHFINDING THROTTLE ---
 PATHFINDING_INTERVAL = 10 # Recalculate smart zombie path every 10 ticks
 
