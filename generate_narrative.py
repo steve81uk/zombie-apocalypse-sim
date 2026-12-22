@@ -3,28 +3,54 @@ import pandas as pd
 import subprocess
 import os
 import time
+import argparse
+import glob
+import random
 
-# --- CONFIG ---
-output_dir = r"C:\Users\steph\OneDrive\Documents"
+# --- CONFIG (command line or environment; nothing machine-specific is baked in) ---
+ap = argparse.ArgumentParser(description="Narrate apocalypse_stats_log.csv with local llama.cpp models.")
+ap.add_argument("--out", default=os.environ.get("APOCALYPSE_OUT", "output"), help="folder holding the stats log")
+ap.add_argument("--llama", default=os.environ.get("LLAMA_CPP"),
+                help="llama.cpp executable (llama-cli, or main/main.exe in older builds); or LLAMA_CPP")
+ap.add_argument("--models", default=os.environ.get("GGUF_DIR"), help="folder of .gguf models to rotate through; or GGUF_DIR")
+ap.add_argument("--place", default="Cambridge, UK")
+ap.add_argument("--every", type=int, default=50, help="narrate every N ticks")
+args = ap.parse_args()
+
+output_dir = args.out
 data_log_file = os.path.join(output_dir, "apocalypse_stats_log.csv")
 narrative_file = os.path.join(output_dir, "APOCALYPSE_NARRATIVE_LOG.txt")
-llama_cpp_dir = r"C:\Users\steph\models\llama.cpp" # Directory containing main.exe
-main_executable = os.path.join(llama_cpp_dir, "main.exe")
+main_executable = args.llama or ""
 
-# --- LOCAL MODELS (Match your main script) ---
-models = [
-    {"name": "Llama-3-8B", "path": r"C:\Users\steph\models\llama-3-8b-instruct.Q4_K_M.gguf"},
-    {"name": "Mistral-7B", "path": r"C:\Users\steph\models\mistral-7b-instruct-v0.2.Q4_K_M.gguf"},
-    {"name": "Phi-3-mini", "path": r"C:\Users\steph\models\phi-3-mini-4k-instruct.Q4_K_M.gguf"},
-    {"name": "Gemma-2B", "path": r"C:\Users\steph\models\gemma-2b-it.Q4_K_M.gguf"}
-]
+# --- LOCAL MODELS: every .gguf in --models, named from the file ---
+models = [{"name": os.path.basename(m).split(".")[0], "path": m}
+          for m in sorted(glob.glob(os.path.join(args.models, "*.gguf")))] if args.models else []
+use_llm = bool(models) and os.path.exists(main_executable)
+if not use_llm:
+    print("No llama.cpp executable or .gguf models given: using the built-in template narrator.")
+    models = [{"name": "template", "path": ""}]
+
+# Deterministic stand-in so the pipeline always yields a narrative (seeded by tick, so reruns match).
+SCENES = ["The bells of {place} have stopped.", "Rain beads on the shop glass along the high street.",
+          "Somebody left the bus doors open.", "A radio in a stairwell still plays the shipping forecast.",
+          "Bicycles lie where they fell along the river path."]
+def template_summary(tick, phase, infected, survivors, mutated, drowned, stress):
+    r = random.Random(tick)
+    mood = "calm" if stress < 10 else "tense" if stress < 40 else "frantic"
+    line = r.choice(SCENES).format(place=args.place.split(",")[0])
+    turn = (f"{mutated} of the {infected} infected move with purpose now, following the streets."
+            if mutated else f"{infected} infected wander without a plan.")
+    water = f" The river has taken {drowned}." if drowned else ""
+    return f"{phase}: {line} {survivors} survivors, {mood}. {turn}{water}"
 
 # --- LLM FUNCTION (Similar to before, but reads data) ---
 def get_summary(tick, phase, infected, survivors, mutated, drowned, stress, model_idx):
+    if not use_llm:
+        return template_summary(tick, phase, infected, survivors, mutated, drowned, stress)
     model = models[model_idx % len(models)]
     # More detailed prompt using all stats
     prompt = (
-        f"Narrate a zombie apocalypse event in Cambridge, UK. It is Tick {tick}, during the '{phase}' phase. "
+        f"Narrate a zombie apocalypse event in {args.place}. It is Tick {tick}, during the '{phase}' phase. "
         f"There are {infected} infected and {survivors} survivors remaining. {mutated} zombies have mutated. "
         f"{drowned} have drowned. Average survivor stress is {stress:.0f}/100. "
         f"Write 2-4 evocative sentences in a dark, horror style, focusing on a specific detail or feeling."
@@ -96,7 +122,7 @@ for i, row in df_log.iterrows():
     # Only generate narrative for specific ticks (e.g., every N ticks or phase changes)
     # Let's do it every 50 ticks AND the last tick
     is_last_tick = (i == total_entries - 1)
-    if row['Tick'] % 50 == 0 or is_last_tick:
+    if row['Tick'] % args.every == 0 or is_last_tick:
         print(f"\nGenerating narrative for Tick {row['Tick']} ({i+1}/{total_entries})...")
         summary = get_summary(
             tick=int(row['Tick']),

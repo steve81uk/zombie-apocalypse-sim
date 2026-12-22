@@ -29,3 +29,7 @@ zombie_sim/
 # IDE specific files
 .vscode/
 .idea/
+# run outputs and map extracts
+output/
+*.osm
+__pycache__/
